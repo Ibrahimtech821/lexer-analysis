@@ -67,8 +67,6 @@ def update_symbol_table(tokens):
         if idx + 2 < len(tokens) and tokens[idx + 1].token == "ASSIGN":
             if tokens[idx + 2].token in ("NUMBER", "STRING", "BOOLEAN"):
                 value = tokens[idx + 2].lexeme
-        elif idx + 1 < len(tokens) and tokens[idx + 1].token in ("NUMBER", "STRING", "BOOLEAN"):
-            value = tokens[idx + 1].lexeme
 
         if t.lexeme not in seen:
             entry = {
