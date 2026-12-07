@@ -1,0 +1,9 @@
+class A {
+    int x;
+    int[] nums;
+    String name = "hi";
+}
+class B {
+    void f(int a, double b, boolean c) { }
+    public int g(int a) { }
+}

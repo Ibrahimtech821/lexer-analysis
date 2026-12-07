@@ -1,0 +1,5 @@
+class A {
+    public static int x;
+    static public int y;
+    private boolean ok = true;
+}
