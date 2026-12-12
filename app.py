@@ -1,7 +1,8 @@
 import os
 import gradio as gr
-from scanner import scan
-from tokentable import errors
+import parser as parser_state
+from parse_tree import format_tree
+from syntax_main import analyze_source
 from words import symbol_table
 
 
@@ -13,7 +14,7 @@ TEST_FILES = [
     ("t5_comment.txt", "tests/t5_comment.txt"),
     ("t6_valid.txt", "tests/t6_valid.txt"),
     ("t6_multiline.txt", "tests/t6_multiline.txt"),
-    ("t7_dup.txt", "tests/t7_dup.txt")
+    ("t7_dup.txt", "tests/t7_dup.txt"),
 ]
 
 
@@ -39,57 +40,66 @@ def load_file(file_obj):
 
 
 def analyze_code(code_text, uploaded_file=None):
-    """Runs the lexical scanner on either the code editor text or uploaded file."""
-    # If code_text is empty but a file is uploaded, read from the file
+    """Runs Phase 1 (lexer) and Phase 2 (parser) on editor text or uploaded file."""
     if (not code_text or not code_text.strip()) and uploaded_file is not None:
         code_text = load_file(uploaded_file)
 
     if not code_text or not code_text.strip():
-        return [], [], "Please enter some code or upload a file to analyze."
+        msg = "Please enter some code or upload a file to analyze."
+        return [], [], msg, "", msg
 
-    # Clear previous run state
-    errors.clear()
     symbol_table.clear()
+    tree, lex_errors, syn_errors = analyze_source(code_text)
 
-    # Run scanner (also populates symbol_table)
-    tokens = scan(code_text)
-
-    # 1. Format Token Table rows: [Lexeme, Token, Line, Column]
     token_rows = [
         [t.lexeme, t.token, t.line, t.column]
-        for t in tokens
+        for t in parser_state.tokens
     ]
 
-    # 2. Format Symbol Table rows: [Lexeme, Type, Value, Line, Col]
     symbol_rows = [
         [s["lexeme"], s["type"], s["value"], s["pos"]]
         for s in symbol_table
     ]
 
-    # 3. Format Errors text
-    if errors:
-        error_output = "\n".join(f"• {err}" for err in errors)
+    if lex_errors:
+        lex_error_output = "\n".join(f"• {err}" for err in lex_errors)
     else:
-        error_output = "✅ No lexical errors found!"
+        lex_error_output = "✅ No lexical errors found!"
 
-    return token_rows, symbol_rows, error_output
+    if syn_errors:
+        syn_error_output = "\n".join(f"• {err}" for err in syn_errors)
+    else:
+        syn_error_output = "✅ No syntax errors found!"
+
+    tree_text = format_tree(tree)
+    if not lex_errors and not syn_errors:
+        parse_tree_output = f"Syntax Analysis Successful.\n\n{tree_text}"
+    else:
+        parse_tree_output = tree_text
+
+    return (
+        token_rows,
+        symbol_rows,
+        lex_error_output,
+        parse_tree_output,
+        syn_error_output,
+    )
 
 
 example_data, example_labels = load_test_examples()
 
-with gr.Blocks(title="Lexical Analyzer (Scanner)") as demo:
-    gr.Markdown("# 🔍 Lexical Analyzer (Scanner)")
+with gr.Blocks(title="Mini Java Lexical & Syntax Analyzer") as demo:
+    gr.Markdown("# 🔍 Mini Java Lexical & Syntax Analyzer")
     gr.Markdown(
-        "Write your code below, click one of the **Test File Examples**, or upload a `.txt` / code file to generate the **Token Table**, **Symbol Table**, and check for **Lexical Errors**."
+        "Write your code below, click one of the **Test File Examples**, or upload a `.txt` / code file to inspect the **Token Table**, **Symbol Table**, **Lexical Errors**, **Parse Tree**, and **Syntax Errors**."
     )
 
     with gr.Row():
-        # Left Column: Inputs & Test Examples
         with gr.Column(scale=1):
             code_input = gr.Code(
                 label="Write or Paste Code Here",
                 language=None,
-                lines=12,
+                lines=14,
             )
 
             if example_data:
@@ -109,53 +119,74 @@ with gr.Blocks(title="Lexical Analyzer (Scanner)") as demo:
                 analyze_btn = gr.Button("Analyze Code", variant="primary")
                 clear_btn = gr.Button("Clear")
 
-        # Right Column: Outputs (Token Table + Symbol Table + Errors in the same page)
         with gr.Column(scale=1):
-            token_table_output = gr.Dataframe(
-                headers=["Lexeme", "Token", "Line", "Column"],
-                datatype=["str", "str", "number", "number"],
-                label="Token Table",
-                interactive=False,
-            )
-            symbol_table_output = gr.Dataframe(
-                headers=["Lexeme", "Type", "Value", "Line, Col"],
-                datatype=["str", "str", "str", "str"],
-                label="Symbol Table",
-                interactive=False,
-            )
-            errors_output = gr.Textbox(
-                label="Lexical Errors",
-                lines=5,
-                interactive=False,
-                placeholder="Errors will appear here...",
-            )
+            with gr.Tabs():
+                with gr.Tab("Parse Tree"):
+                    parse_tree_output = gr.Textbox(
+                        label="Parse Tree",
+                        lines=20,
+                        interactive=False,
+                        placeholder="Parse tree will appear here...",
+                    )
+                with gr.Tab("Syntax Errors"):
+                    syntax_errors_output = gr.Textbox(
+                        label="Syntax Errors",
+                        lines=10,
+                        interactive=False,
+                        placeholder="Syntax errors will appear here...",
+                    )
+                with gr.Tab("Token Table"):
+                    token_table_output = gr.Dataframe(
+                        headers=["Lexeme", "Token", "Line", "Column"],
+                        datatype=["str", "str", "number", "number"],
+                        label="Token Table",
+                        interactive=False,
+                    )
+                with gr.Tab("Symbol Table"):
+                    symbol_table_output = gr.Dataframe(
+                        headers=["Lexeme", "Type", "Value", "Line, Col"],
+                        datatype=["str", "str", "str", "str"],
+                        label="Symbol Table",
+                        interactive=False,
+                    )
+                with gr.Tab("Lexical Errors"):
+                    errors_output = gr.Textbox(
+                        label="Lexical Errors",
+                        lines=10,
+                        interactive=False,
+                        placeholder="Lexical errors will appear here...",
+                    )
 
-    # Automatically run analysis whenever an example or file changes code_input
+    outputs_list = [
+        token_table_output,
+        symbol_table_output,
+        errors_output,
+        parse_tree_output,
+        syntax_errors_output,
+    ]
+
     code_input.change(
-        fn=lambda code: analyze_code(code, None) if code and code.strip() else ([], [], ""),
+        fn=lambda code: analyze_code(code, None) if code and code.strip() else ([], [], "", "", ""),
         inputs=[code_input],
-        outputs=[token_table_output, symbol_table_output, errors_output],
+        outputs=outputs_list,
     )
 
-    # Automatically populate the code box when a file is uploaded
     file_input.change(
         fn=load_file,
         inputs=file_input,
         outputs=code_input,
     )
 
-    # Analyze button click
     analyze_btn.click(
         fn=analyze_code,
         inputs=[code_input, file_input],
-        outputs=[token_table_output, symbol_table_output, errors_output],
+        outputs=outputs_list,
     )
 
-    # Clear button click
     clear_btn.click(
-        fn=lambda: ("", None, [], [], ""),
+        fn=lambda: ("", None, [], [], "", "", ""),
         inputs=None,
-        outputs=[code_input, file_input, token_table_output, symbol_table_output, errors_output],
+        outputs=[code_input, file_input, *outputs_list],
     )
 
 
