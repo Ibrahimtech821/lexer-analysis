@@ -1,6 +1,6 @@
-from parse_tree import make_leaf
-from symbols import DELIMITERS
-from words import TYPE_TOKENS
+from phase2.parse_tree import make_leaf
+from phase1.symbols import DELIMITERS
+from phase1.words import TYPE_TOKENS
 
 tokens = []
 pos = 0

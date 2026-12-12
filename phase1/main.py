@@ -1,8 +1,8 @@
 import sys
 import os
-from scanner import scan, print_results_table
-from tokentable import errors
-from words import symbol_table
+from phase1.scanner import scan, print_results_table
+from phase1.tokentable import errors
+from phase1.words import symbol_table
 
 def run_file(filepath):
     if not os.path.exists(filepath):

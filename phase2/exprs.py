@@ -3,9 +3,9 @@
 Recursive descent, predictive, no backtracking, no left recursion.
 """
 
-from parser import current, advance, check, expect, report_syntax_error
-from parse_tree import make_node, make_leaf, add_child
-from words import TYPE_TOKENS
+from phase2.parser import current, advance, check, expect, report_syntax_error
+from phase2.parse_tree import make_node, make_leaf, add_child
+from phase1.words import TYPE_TOKENS
 
 ASSIGN_TOKENS = {
     "ASSIGN",

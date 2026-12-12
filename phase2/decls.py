@@ -4,9 +4,9 @@ modifiers, types, parameters).
 Recursive descent, predictive, no backtracking.
 """
 
-from parser import current, advance, check, expect, report_syntax_error, synchronize
-from parse_tree import make_node, make_leaf, add_child
-from words import TYPE_TOKENS
+from phase2.parser import current, advance, check, expect, report_syntax_error, synchronize
+from phase2.parse_tree import make_node, make_leaf, add_child
+from phase1.words import TYPE_TOKENS
 
 # The lexer's TYPE_TOKENS also contains CLASS and VOID, which are not valid
 # declaration types here, so remove them for this file only.
@@ -35,7 +35,7 @@ MODIFIER_TOKENS = {"PUBLIC", "PRIVATE", "STATIC"}
 # temporary stubs so you are never blocked.
 # ---------------------------------------------------------------------------
 try:
-    from stmts import parse_block
+    from phase2.stmts import parse_block
 except ImportError:
     def parse_block():
         """TEMP STUB: swallows a balanced { ... } as a Block node."""
@@ -56,7 +56,7 @@ except ImportError:
         return node
 
 try:
-    from exprs import parse_expression
+    from phase2.exprs import parse_expression
 except ImportError:
     def parse_expression():
         """TEMP STUB: swallows one token as an Expression node."""

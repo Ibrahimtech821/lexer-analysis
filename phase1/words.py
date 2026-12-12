@@ -1,4 +1,4 @@
-from tokentable import Token, report_error
+from phase1.tokentable import Token, report_error
 
 KEYWORDS = {
     "class": "CLASS",

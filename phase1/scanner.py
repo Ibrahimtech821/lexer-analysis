@@ -1,6 +1,6 @@
-from tokentable import Token, report_error, advance_pos,errors
-from words import scan_word, scan_number, symbol_table, update_symbol_table
-from symbols import scan_symbol
+from phase1.tokentable import Token, report_error, advance_pos,errors
+from phase1.words import scan_word, scan_number, symbol_table, update_symbol_table
+from phase1.symbols import scan_symbol
 
 
 def scan(source_code):

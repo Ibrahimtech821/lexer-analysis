@@ -1,12 +1,17 @@
 import os
 import sys
-from scanner import scan
-from tokentable import errors as lexical_errors
-from parse_tree import make_node, make_leaf, add_child, print_tree
-from parser import init_parser, current, advance, syntax_errors
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+from phase1.scanner import scan
+from phase1.tokentable import errors as lexical_errors
+from phase2.parse_tree import make_node, make_leaf, add_child, print_tree
+from phase2.parser import init_parser, current, advance, syntax_errors
 
 try:
-    from decls import parse_program
+    from phase2.decls import parse_program
 except ImportError:
     def parse_program():
         """Temporary stub until Member 2 adds decls.py."""
@@ -58,7 +63,17 @@ def main():
         for filepath in sys.argv[1:]:
             run_file(filepath)
     else:
-        run_file("tests/t6_valid.txt")
+        tests_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests")
+        if not os.path.isdir(tests_dir):
+            print(f"Tests directory not found: {tests_dir}")
+            return
+        test_files = sorted(
+            os.path.join(tests_dir, name)
+            for name in os.listdir(tests_dir)
+            if name.endswith(".txt")
+        )
+        for filepath in test_files:
+            run_file(filepath)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
-from parser import current, advance, check, expect, report_syntax_error, synchronize
-from parse_tree import make_node, make_leaf, add_child
-from words import TYPE_TOKENS
+from phase2.parser import current, advance, check, expect, report_syntax_error, synchronize
+from phase2.parse_tree import make_node, make_leaf, add_child
+from phase1.words import TYPE_TOKENS
 
 try:
-    from exprs import parse_expression
+    from phase2.exprs import parse_expression
 except ImportError:
     def parse_expression():
         """Temporary expression parser until Member 4 provides exprs.py."""

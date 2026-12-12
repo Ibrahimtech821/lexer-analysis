@@ -1,32 +1,38 @@
 import os
+import sys
+import tempfile
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
 import gradio as gr
-import parser as parser_state
-from parse_tree import format_tree
-from syntax_main import analyze_source
-from words import symbol_table
+import phase2.parser as parser_state
+from phase2.parse_tree import format_tree
+from phase2.syntax_main import analyze_source
+from phase1.words import symbol_table
+
+try:
+    import graphviz
+except ImportError:
+    graphviz = None
 
 
-TEST_FILES = [
-    ("t1_valid.txt", "tests/t1_valid.txt"),
-    ("t2_char.txt", "tests/t2_char.txt"),
-    ("t3_ident.txt", "tests/t3_ident.txt"),
-    ("t4_string.txt", "tests/t4_string.txt"),
-    ("t5_comment.txt", "tests/t5_comment.txt"),
-    ("t6_valid.txt", "tests/t6_valid.txt"),
-    ("t6_multiline.txt", "tests/t6_multiline.txt"),
-    ("t7_dup.txt", "tests/t7_dup.txt"),
-]
+TESTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests")
 
 
 def load_test_examples():
-    """Loads the contents of test files in tests/ to display as clickable examples."""
+    """Loads the contents of test files in phase2/tests/ to display as clickable examples."""
     examples = []
     labels = []
-    for label, path in TEST_FILES:
-        if os.path.exists(path):
+    if not os.path.isdir(TESTS_DIR):
+        return examples, labels
+    for filename in sorted(os.listdir(TESTS_DIR)):
+        if filename.endswith(".txt"):
+            path = os.path.join(TESTS_DIR, filename)
             with open(path, "r", encoding="utf-8", errors="replace") as f:
                 examples.append([f.read().strip()])
-                labels.append(label)
+                labels.append(filename)
     return examples, labels
 
 
@@ -39,6 +45,43 @@ def load_file(file_obj):
         return f.read()
 
 
+def render_graphviz_png(tree):
+    """Renders the parse tree as a PNG file via Graphviz and returns its path."""
+    if tree is None or graphviz is None:
+        return None
+
+    dot = graphviz.Digraph()
+    dot.attr("graph", rankdir="TB", dpi="150")
+    dot.attr("node", fontname="Consolas", fontsize="11", style="rounded,filled", shape="box")
+    dot.attr("edge", color="#64748b", arrowsize="0.7")
+
+    counter = [0]
+
+    def walk(node, parent_id=None):
+        node_id = f"n{counter[0]}"
+        counter[0] += 1
+
+        if node["token"] is not None:
+            label = f"{node['label']}\n({node['token'].lexeme})"
+            dot.node(node_id, label=label, fillcolor="#dcfce7", color="#16a34a", fontcolor="#14532d")
+        else:
+            dot.node(node_id, label=str(node["label"]), fillcolor="#e0f2fe", color="#0284c7", fontcolor="#0c4a6e")
+
+        if parent_id is not None:
+            dot.edge(parent_id, node_id)
+
+        for child in node["children"]:
+            walk(child, node_id)
+
+    walk(tree)
+
+    try:
+        out_base = os.path.join(tempfile.gettempdir(), "mini_java_parse_tree")
+        return dot.render(out_base, format="png", cleanup=True)
+    except Exception:
+        return None
+
+
 def analyze_code(code_text, uploaded_file=None):
     """Runs Phase 1 (lexer) and Phase 2 (parser) on editor text or uploaded file."""
     if (not code_text or not code_text.strip()) and uploaded_file is not None:
@@ -46,7 +89,7 @@ def analyze_code(code_text, uploaded_file=None):
 
     if not code_text or not code_text.strip():
         msg = "Please enter some code or upload a file to analyze."
-        return [], [], msg, "", msg
+        return [], [], msg, "", None, msg
 
     symbol_table.clear()
     tree, lex_errors, syn_errors = analyze_source(code_text)
@@ -64,12 +107,12 @@ def analyze_code(code_text, uploaded_file=None):
     if lex_errors:
         lex_error_output = "\n".join(f"• {err}" for err in lex_errors)
     else:
-        lex_error_output = "✅ No lexical errors found!"
+        lex_error_output = "No lexical errors found!"
 
     if syn_errors:
         syn_error_output = "\n".join(f"• {err}" for err in syn_errors)
     else:
-        syn_error_output = "✅ No syntax errors found!"
+        syn_error_output = "No syntax errors found!"
 
     tree_text = format_tree(tree)
     if not lex_errors and not syn_errors:
@@ -77,11 +120,14 @@ def analyze_code(code_text, uploaded_file=None):
     else:
         parse_tree_output = tree_text
 
+    tree_graph_png = render_graphviz_png(tree)
+
     return (
         token_rows,
         symbol_rows,
         lex_error_output,
         parse_tree_output,
+        tree_graph_png,
         syn_error_output,
     )
 
@@ -121,7 +167,13 @@ with gr.Blocks(title="Mini Java Lexical & Syntax Analyzer") as demo:
 
         with gr.Column(scale=1):
             with gr.Tabs():
-                with gr.Tab("Parse Tree"):
+                with gr.Tab("Parse Tree (Graph)"):
+                    parse_tree_graph_output = gr.Image(
+                        label="Visual Parse Tree",
+                        type="filepath",
+                        interactive=False,
+                    )
+                with gr.Tab("Parse Tree (Text)"):
                     parse_tree_output = gr.Textbox(
                         label="Parse Tree",
                         lines=20,
@@ -162,11 +214,12 @@ with gr.Blocks(title="Mini Java Lexical & Syntax Analyzer") as demo:
         symbol_table_output,
         errors_output,
         parse_tree_output,
+        parse_tree_graph_output,
         syntax_errors_output,
     ]
 
     code_input.change(
-        fn=lambda code: analyze_code(code, None) if code and code.strip() else ([], [], "", "", ""),
+        fn=lambda code: analyze_code(code, None) if code and code.strip() else ([], [], "", "", None, ""),
         inputs=[code_input],
         outputs=outputs_list,
     )
@@ -184,7 +237,7 @@ with gr.Blocks(title="Mini Java Lexical & Syntax Analyzer") as demo:
     )
 
     clear_btn.click(
-        fn=lambda: ("", None, [], [], "", "", ""),
+        fn=lambda: ("", None, [], [], "", "", None, ""),
         inputs=None,
         outputs=[code_input, file_input, *outputs_list],
     )

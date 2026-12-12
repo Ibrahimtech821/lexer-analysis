@@ -1,4 +1,4 @@
-from tokentable import Token, report_error, advance_pos
+from phase1.tokentable import Token, report_error, advance_pos
 OPERATORS = {
     "==": "LOGOP",
     "!=": "LOGOP",
