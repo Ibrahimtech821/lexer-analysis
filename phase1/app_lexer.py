@@ -1,31 +1,31 @@
 import os
+import sys
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
 import gradio as gr
 from phase1.scanner import scan
 from phase1.tokentable import errors
 from phase1.words import symbol_table
 
 
-TEST_FILES = [
-    ("t1_valid.txt", "tests/t1_valid.txt"),
-    ("t2_char.txt", "tests/t2_char.txt"),
-    ("t3_ident.txt", "tests/t3_ident.txt"),
-    ("t4_string.txt", "tests/t4_string.txt"),
-    ("t5_comment.txt", "tests/t5_comment.txt"),
-    ("t6_valid.txt", "tests/t6_valid.txt"),
-    ("t6_multiline.txt", "tests/t6_multiline.txt"),
-    ("t7_dup.txt", "tests/t7_dup.txt")
-]
+TESTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests")
 
 
 def load_test_examples():
-    """Loads the contents of test files in tests/ to display as clickable examples."""
+    """Loads the contents of test files in phase1/tests/ to display as clickable examples."""
     examples = []
     labels = []
-    for label, path in TEST_FILES:
-        if os.path.exists(path):
+    if not os.path.isdir(TESTS_DIR):
+        return examples, labels
+    for filename in sorted(os.listdir(TESTS_DIR)):
+        if filename.endswith(".txt"):
+            path = os.path.join(TESTS_DIR, filename)
             with open(path, "r", encoding="utf-8", errors="replace") as f:
                 examples.append([f.read().strip()])
-                labels.append(label)
+                labels.append(filename)
     return examples, labels
 
 

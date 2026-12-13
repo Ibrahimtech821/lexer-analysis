@@ -1,5 +1,10 @@
-import sys
 import os
+import sys
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
 from phase1.scanner import scan, print_results_table
 from phase1.tokentable import errors
 from phase1.words import symbol_table
@@ -28,17 +33,15 @@ def main():
         for filepath in sys.argv[1:]:
             run_file(filepath)
     else:
-        # Default: run all test files in the tests/ folder
-        test_files = [
-            "tests/t1_valid.txt",
-            "tests/t2_char.txt",
-            "tests/t3_ident.txt",
-            "tests/t4_string.txt",
-            "tests/t5_comment.txt",
-            "tests/t6_valid.txt",
-            "tests/t6_multiline.txt",
-            "tests/t7_dup.txt"
-        ]
+        tests_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests")
+        if not os.path.isdir(tests_dir):
+            print(f"Tests directory not found: {tests_dir}")
+            return
+        test_files = sorted(
+            os.path.join(tests_dir, name)
+            for name in os.listdir(tests_dir)
+            if name.endswith(".txt")
+        )
         for filepath in test_files:
             run_file(filepath)
 

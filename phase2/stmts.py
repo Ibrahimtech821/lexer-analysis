@@ -82,31 +82,28 @@ def parse_local_decl():
 
 
 def parse_if_statement():
-    """IfStmt -> IF '(' Expression ')' Block [ ELSE Block | ElseIf ]"""
+    """IfStmt -> IF '(' Expression ')' Statement [ ELSE Statement ]"""
     node = make_node("IfStmt")
     add_child(node, make_leaf(advance()))
     add_child(node, expect(T_LPAR))
     add_child(node, parse_expression())
     add_child(node, expect(T_RPAR))
-    add_child(node, parse_block())
+    add_child(node, parse_statement())
 
     if check("ELSE"):
         add_child(node, make_leaf(advance()))
-        if check("IF"):
-            add_child(node, parse_if_statement())
-        else:
-            add_child(node, parse_block())
+        add_child(node, parse_statement())
     return node
 
 
 def parse_while_statement():
-    """WhileStmt -> WHILE '(' Expression ')' Block"""
+    """WhileStmt -> WHILE '(' Expression ')' Statement"""
     node = make_node("WhileStmt")
     add_child(node, make_leaf(advance()))
     add_child(node, expect(T_LPAR))
     add_child(node, parse_expression())
     add_child(node, expect(T_RPAR))
-    add_child(node, parse_block())
+    add_child(node, parse_statement())
     return node
 
 
@@ -127,7 +124,7 @@ def parse_for_local_init():
 
 
 def parse_for_statement():
-    """ForStmt -> FOR '(' [ForInit] ';' [Expression] ';' [ForUpdate] ')' Block"""
+    """ForStmt -> FOR '(' [ForInit] ';' [Expression] ';' [ForUpdate] ')' Statement"""
     node = make_node("ForStmt")
     add_child(node, make_leaf(advance()))
     add_child(node, expect(T_LPAR))
@@ -152,7 +149,7 @@ def parse_for_statement():
         add_child(update, parse_expression())
         add_child(node, update)
     add_child(node, expect(T_RPAR))
-    add_child(node, parse_block())
+    add_child(node, parse_statement())
     return node
 
 

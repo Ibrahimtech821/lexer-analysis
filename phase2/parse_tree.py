@@ -4,6 +4,8 @@ def make_node(label, children=None, token=None):
         "label": label,
         "children": list(children) if children is not None else [],
         "token": token,
+        "type": None,
+        "symbol_entry": None,
     }
 
 
