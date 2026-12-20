@@ -16,6 +16,13 @@ def make_leaf(token):
     return make_node(token.token, token=token)
 
 
+def make_error_node(message):
+    """Creates a parse tree error node so errors appear visibly in the tree."""
+    node = make_node("ERROR")
+    node["error"] = message
+    return node
+
+
 def add_child(parent, child):
     """Attaches a child node to parent (ignoring None)."""
     if parent is not None and child is not None:
@@ -27,7 +34,10 @@ def format_tree(node, indent=0):
     if node is None:
         return ""
     prefix = "  " * indent
-    if node["token"] is not None:
+    if node.get("error"):
+        single_line = node["error"].replace("\n", " | ")
+        lines = [f"{prefix}[ERROR] {single_line}"]
+    elif node["token"] is not None:
         lines = [f"{prefix}{node['label']} ({node['token'].lexeme})"]
     else:
         lines = [f"{prefix}{node['label']}"]

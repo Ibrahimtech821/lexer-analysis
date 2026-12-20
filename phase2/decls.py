@@ -81,11 +81,10 @@ def parse_modifiers():
 
 def parse_type():
     """Type -> (INT|LONG|FLOAT|DOUBLE|BOOLEAN_TYPE|CHAR|STRING_TYPE) [ '[' ']' ]
-    Returns None (without consuming) if the current token is not a type."""
+    Returns an error node (without consuming) if the current token is not a type."""
     tok = current()
     if tok is None or tok.token not in TYPE_TOKENS:
-        report_syntax_error("type")
-        return None
+        return report_syntax_error("type")
     node = make_node("Type")
     add_child(node, make_leaf(advance()))
     if check(T_LSQB):
@@ -101,8 +100,8 @@ def parse_return_type():
         add_child(node, make_leaf(advance()))
         return node
     typ = parse_type()
-    if typ is None:
-        return None
+    if typ is None or typ.get("error"):
+        return typ
     add_child(node, typ)
     return node
 
@@ -113,16 +112,17 @@ def parse_method_name():
         node = make_node("MethodName")
         add_child(node, make_leaf(advance()))
         return node
-    report_syntax_error("identifier")
-    return None
+    return report_syntax_error("identifier")
 
 
 def parse_param():
     """Param -> Type IDENTIFIER"""
     node = make_node("Param")
     typ = parse_type()
-    if typ is None:
-        return None
+    if typ is None or typ.get("error"):
+        add_child(node, typ)
+        node["is_error_container"] = True
+        return node
     add_child(node, typ)
     add_child(node, expect(T_IDENT, "identifier"))
     return node
@@ -138,13 +138,13 @@ def parse_param_list():
         add_child(node, make_leaf(advance()))
         before = current()
         param = parse_param()
-        if param is None:
+        add_child(node, param)
+        if param is None or param.get("is_error_container"):
             # bad parameter: stop here so the caller can look for ')'
             if current() is before and current() is not None \
                     and not check(T_RPAR) and not check(T_LCUR):
                 advance()
             break
-        add_child(node, param)
     return node
 
 
@@ -162,14 +162,24 @@ def parse_member():
 
     is_void = check(T_VOID)
     ret = parse_return_type()          # handles VOID or a Type
-    if ret is None:
+    if ret is None or ret.get("error"):
+        err_node = make_node("InvalidMember")
+        err_node["is_error_container"] = True
+        if mods["children"]:
+            add_child(err_node, mods)
+        add_child(err_node, ret)
         synchronize()
-        return None
+        return err_node
 
     name = parse_method_name()
-    if name is None:
+    if name is None or name.get("error"):
+        err_node = make_node("InvalidMember")
+        err_node["is_error_container"] = True
+        add_child(err_node, mods)
+        add_child(err_node, ret)
+        add_child(err_node, name)
         synchronize()
-        return None
+        return err_node
 
     # ---- method ----
     if check(T_LPAR):
@@ -185,9 +195,14 @@ def parse_member():
 
     # ---- field ----
     if is_void:
-        report_syntax_error("(")          # a field cannot be void
+        err_node = make_node("InvalidMember")
+        err_node["is_error_container"] = True
+        add_child(err_node, mods)
+        add_child(err_node, ret)
+        add_child(err_node, name)
+        add_child(err_node, report_syntax_error("("))   # a field cannot be void
         synchronize()
-        return None
+        return err_node
 
     name["label"] = "FieldName"           # it is a field, not a method
     node = make_node("FieldDecl")
@@ -201,7 +216,7 @@ def parse_member():
     elif check(T_SEMI):
         add_child(node, make_leaf(advance()))
     else:
-        report_syntax_error("( or = or ;")
+        add_child(node, report_syntax_error("( or = or ;"))
         synchronize()
     return node
 
@@ -235,14 +250,14 @@ def parse_program():
     """Program -> ClassDecl { ClassDecl }   (entry point of the parser)"""
     node = make_node("Program")
     if current() is None:
-        report_syntax_error("class")
+        add_child(node, report_syntax_error("class"))
         return node
     while current() is not None:
         before = current()
         if check(T_CLASS):
             add_child(node, parse_class_decl())
         else:
-            report_syntax_error("class")
+            add_child(node, report_syntax_error("class"))
             synchronize()
         if current() is before:        # no progress: force one token forward
             advance()

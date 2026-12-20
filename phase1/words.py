@@ -111,7 +111,7 @@ def scan_number(source_code, i, line, column):
             column += 1
         lexeme = source_code[start_i:i]
         report_error(line, start_col, f"invalid identifier '{lexeme}'")
-        return None, i, line, column
+        return Token(lexeme, "ERROR", line, start_col), i, line, column
 
     lexeme = source_code[start_i:i]
     return Token(lexeme, "NUMBER", line, start_col), i, line, column

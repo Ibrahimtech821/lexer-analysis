@@ -117,8 +117,8 @@ def parse_unary():
 def parse_postfix():
     """Postfix -> Primary { '[' Expression ']' | '(' ArgList ')' | '.' IDENTIFIER | '++' | '--' }"""
     base = parse_primary()
-    if base is None:
-        return None
+    if base is None or base.get("error"):
+        return base
 
     node = None
     while check("LSQU") or check("LPAR") or check("DOT") or check("INC") or check("DEC"):
@@ -147,8 +147,7 @@ def parse_primary():
     """Primary -> NUMBER | STRING | BOOLEAN | NULL | IDENTIFIER | '(' Expression ')' | NewExpr"""
     tok = current()
     if tok is None:
-        report_syntax_error("expression")
-        return None
+        return report_syntax_error("expression")
 
     if tok.token in PRIMARY_LEAF_TOKENS:
         return make_leaf(advance())
@@ -163,8 +162,7 @@ def parse_primary():
     if check("NEW"):
         return parse_new_expression()
 
-    report_syntax_error("expression")
-    return None
+    return report_syntax_error("expression")
 
 
 def parse_new_expression():
@@ -202,7 +200,7 @@ def parse_arg_list():
     while check("COMMA"):
         add_child(node, make_leaf(advance()))
         if check("RPAR") or current() is None:
-            report_syntax_error("expression")
+            add_child(node, report_syntax_error("expression"))
             break
         add_child(node, parse_expression())
     return node

@@ -52,7 +52,7 @@ def _scan_string(source_code, i, line, column):
             report_error(start_line, start_column, "unclosed string literal")
             lexeme = source_code[start_i:i]
             line, column = advance_pos(line, column, lexeme)
-            return None, i, line, column
+            return Token(lexeme, "ERROR", start_line, start_column), i, line, column
         if (
             char == "\\"
             and i + 1 < len(source_code)
@@ -65,7 +65,7 @@ def _scan_string(source_code, i, line, column):
     report_error(start_line, start_column, "unclosed string literal ")
     lexeme = source_code[start_i:i]
     line, column = advance_pos(line, column, lexeme)
-    return None, i, line, column
+    return Token(lexeme, "ERROR", start_line, start_column), i, line, column
 
 def _scan_comment(source_code, i, line, column):
     start_i = i

@@ -1,4 +1,4 @@
-from phase2.parse_tree import make_leaf
+from phase2.parse_tree import make_leaf, make_error_node
 from phase1.symbols import DELIMITERS
 from phase1.words import TYPE_TOKENS
 
@@ -66,7 +66,7 @@ def check(token_type, lexeme=None):
 
 
 def report_syntax_error(expected_text, found_token=None):
-    """Appends a formatted syntax error message to syntax_errors."""
+    """Appends a formatted syntax error message to syntax_errors and returns an error tree node."""
     tok = found_token if found_token is not None else current()
     if tok is not None:
         line, col, found = tok.line, tok.column, tok.lexeme
@@ -79,15 +79,17 @@ def report_syntax_error(expected_text, found_token=None):
     syntax_errors.append(
         f"Syntax Error: Expected '{expected_text}' at line {line}, column {col}, but found '{found}'."
     )
+    return make_error_node(
+        f"Expected '{expected_text}'\nFound '{found}' (line {line}, col {col})"
+    )
 
 
 def expect(token_type, expected_text=None):
-    """Consumes current token if it matches token_type; otherwise logs an error and returns None."""
+    """Consumes current token if it matches token_type; otherwise logs an error and returns an error node."""
     if check(token_type):
         return make_leaf(advance())
     label = expected_text if expected_text is not None else TOKEN_DISPLAY.get(token_type, token_type)
-    report_syntax_error(label)
-    return None
+    return report_syntax_error(label)
 
 
 def synchronize():

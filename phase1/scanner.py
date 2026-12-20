@@ -22,6 +22,7 @@ def scan(source_code):
             result = scan_symbol(source_code, i, line, column)
             if result is None:
                 report_error(line, column, f"invalid character '{c}'")
+                tokens.append(Token(c, "ERROR", line, column))
                 line,column=advance_pos(line,column,c)
                 i+=1
             else:

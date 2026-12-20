@@ -61,14 +61,43 @@ def render_graphviz_png(tree):
         node_id = f"n{counter[0]}"
         counter[0] += 1
 
-        if node["token"] is not None:
+        is_error_node = bool(node.get("error")) or (
+            node["token"] is not None and node["token"].token == "ERROR"
+        )
+        is_error_container = bool(node.get("is_error_container"))
+
+        if is_error_node:
+            detail = node.get("error") or f"Invalid token '{node['token'].lexeme}'"
+            label = f"ERROR\n{detail}"
+            dot.node(
+                node_id,
+                label=label,
+                fillcolor="#fee2e2",
+                color="#dc2626",
+                fontcolor="#b91c1c",
+                penwidth="2",
+            )
+        elif is_error_container:
+            dot.node(
+                node_id,
+                label=str(node["label"]),
+                fillcolor="#fef2f2",
+                color="#dc2626",
+                fontcolor="#991b1b",
+                style="rounded,filled,dashed",
+                penwidth="1.8",
+            )
+        elif node["token"] is not None:
             label = f"{node['label']}\n({node['token'].lexeme})"
             dot.node(node_id, label=label, fillcolor="#dcfce7", color="#16a34a", fontcolor="#14532d")
         else:
             dot.node(node_id, label=str(node["label"]), fillcolor="#e0f2fe", color="#0284c7", fontcolor="#0c4a6e")
 
         if parent_id is not None:
-            dot.edge(parent_id, node_id)
+            if is_error_node or is_error_container:
+                dot.edge(parent_id, node_id, color="#dc2626", style="dashed")
+            else:
+                dot.edge(parent_id, node_id)
 
         for child in node["children"]:
             walk(child, node_id)
