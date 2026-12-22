@@ -1,0 +1,16 @@
+class RedeclarationTest {
+    int score = 1;
+    int score = 2;
+
+    public void helper(int a, int a) {
+        int x = 10;
+        int x = 20;
+    }
+
+    public static void main() {
+        int k = 5;
+        {
+            int k = 6;
+        }
+    }
+}

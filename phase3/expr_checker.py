@@ -17,13 +17,85 @@ RELATIONAL_OPS = {"<", ">", "<=", ">="}
 MATH_OPS = {"+", "-", "*", "/", "%"}
 
 
-def _set_type(node, type_name, symbol_entry=None):
-    """Stores computed semantic type (and optional symbol entry) on a tree node."""
+def _set_type(node, type_name, symbol_entry=None, val=None):
+    """Stores computed semantic type, optional value, and symbol entry on a tree node."""
     if node is not None:
         node["type"] = type_name
+        if val is not None:
+            node["val"] = val
         if symbol_entry is not None:
             node["symbol_entry"] = symbol_entry
     return type_name
+
+
+def _parse_val(val_str):
+    """Converts a stored value string back to a Python int/float/bool for evaluation."""
+    if val_str is None or val_str == "-":
+        return None
+    if isinstance(val_str, (int, float, bool)):
+        return val_str
+    s = str(val_str).strip()
+    if s == "true":
+        return True
+    if s == "false":
+        return False
+    try:
+        return float(s) if "." in s else int(s)
+    except ValueError:
+        return s
+
+
+def _format_val(val):
+    """Formats a computed Python value cleanly for display (Java-style booleans)."""
+    if val is None:
+        return None
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, float):
+        return f"{val:g}"
+    return str(val)
+
+
+def _eval_binary_val(lexeme, left_val, right_val, result_type):
+    """Evaluates a binary expression value bottom-up if both operand values are known."""
+    lv = _parse_val(left_val)
+    rv = _parse_val(right_val)
+    if lv is None or rv is None:
+        return None
+    try:
+        if lexeme == "+":
+            return _format_val(lv + rv)
+        if lexeme == "-":
+            return _format_val(lv - rv)
+        if lexeme == "*":
+            return _format_val(lv * rv)
+        if lexeme == "/":
+            if rv == 0:
+                return None
+            return _format_val(int(lv / rv) if result_type == "int" else lv / rv)
+        if lexeme == "%":
+            if rv == 0:
+                return None
+            return _format_val(lv % rv)
+        if lexeme == "<":
+            return _format_val(lv < rv)
+        if lexeme == ">":
+            return _format_val(lv > rv)
+        if lexeme == "<=":
+            return _format_val(lv <= rv)
+        if lexeme == ">=":
+            return _format_val(lv >= rv)
+        if lexeme == "==":
+            return _format_val(lv == rv)
+        if lexeme == "!=":
+            return _format_val(lv != rv)
+        if lexeme == "&&":
+            return _format_val(bool(lv) and bool(rv))
+        if lexeme == "||":
+            return _format_val(bool(lv) or bool(rv))
+    except Exception:
+        return None
+    return None
 
 
 def _token_pos(token_or_node, default_line=1, default_col=1):
@@ -82,7 +154,8 @@ def type_of_identifier(name_or_node, line=1, column=1):
         report_error(line, column, f"Undeclared variable '{name}'.")
         return _set_type(node, ERROR_TYPE)
 
-    return _set_type(node, entry["type"], symbol_entry=entry)
+    val = entry.get("value")
+    return _set_type(node, entry["type"], symbol_entry=entry, val=val if val and val != "-" else None)
 
 
 # SDD: is_compatible(target, source)
@@ -257,17 +330,27 @@ def _check_unary(node):
 
     op_tok = children[0]["token"]
     operand_t = check_expression(children[1])
+    operand_v = _parse_val(children[1].get("val"))
     if operand_t == ERROR_TYPE:
         return _set_type(node, ERROR_TYPE)
 
     if op_tok.lexeme == "!":
         if operand_t == "boolean":
-            return _set_type(node, "boolean")
+            val = _format_val(not operand_v) if isinstance(operand_v, bool) else None
+            return _set_type(node, "boolean", val=val)
         report_error(op_tok.line, op_tok.column, f"Operator '!' requires 'boolean', got '{operand_t}'.")
         return _set_type(node, ERROR_TYPE)
 
     if operand_t in NUMERIC_TYPES:
-        return _set_type(node, operand_t)
+        val = None
+        if isinstance(operand_v, (int, float)) and not isinstance(operand_v, bool):
+            if op_tok.lexeme == "-":
+                val = _format_val(-operand_v)
+            elif op_tok.lexeme == "++":
+                val = _format_val(operand_v + 1)
+            elif op_tok.lexeme == "--":
+                val = _format_val(operand_v - 1)
+        return _set_type(node, operand_t, val=val)
     report_error(
         op_tok.line,
         op_tok.column,
@@ -376,18 +459,21 @@ def check_expression(node):
     if node.get("token") is not None:
         if label == "IDENTIFIER":
             return type_of_identifier(node)
-        return _set_type(node, type_of_literal(node["token"]))
+        lit_t = type_of_literal(node["token"])
+        return _set_type(node, lit_t, val=node["token"].lexeme)
 
     if label == "Expression":
         if not node["children"]:
             return _set_type(node, ERROR_TYPE)
-        res = check_expression(node["children"][0])
-        return _set_type(node, res, symbol_entry=node["children"][0].get("symbol_entry"))
+        child = node["children"][0]
+        res = check_expression(child)
+        return _set_type(node, res, symbol_entry=child.get("symbol_entry"), val=child.get("val"))
 
     if label == "Primary":
         if len(node["children"]) >= 2:
-            res = check_expression(node["children"][1])
-            return _set_type(node, res)
+            inner = node["children"][1]
+            res = check_expression(inner)
+            return _set_type(node, res, val=inner.get("val"))
         return _set_type(node, ERROR_TYPE)
 
     if label == "Assignment":
@@ -398,11 +484,17 @@ def check_expression(node):
         if not children:
             return _set_type(node, ERROR_TYPE)
         acc = check_expression(children[0])
+        acc_val = children[0].get("val")
         for idx in range(1, len(children) - 1, 2):
             op_node = children[idx]
             rhs_t = check_expression(children[idx + 1])
+            rhs_val = children[idx + 1].get("val")
             acc = type_of_binary(op_node["token"], acc, rhs_t)
-        return _set_type(node, acc)
+            if acc != ERROR_TYPE:
+                acc_val = _eval_binary_val(op_node["token"].lexeme, acc_val, rhs_val, acc)
+            else:
+                acc_val = None
+        return _set_type(node, acc, val=acc_val)
 
     if label == "Unary":
         return _check_unary(node)

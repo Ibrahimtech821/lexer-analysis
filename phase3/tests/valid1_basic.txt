@@ -1,0 +1,15 @@
+class Calculator {
+    private int base = 10;
+
+    public float addToBase(int x) {
+        float result = base + x;
+        return result;
+    }
+
+    public static void main() {
+        int a = 5;
+        float b = a + 2.5;
+        boolean ok = a < b && true;
+        float total = addToBase(a);
+    }
+}

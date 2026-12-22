@@ -1,0 +1,20 @@
+class MethodAndReturnTest {
+    public int add(int a, int b) {
+        return "not an int";
+    }
+
+    public int missingReturn(int x) {
+        if (x > 0) {
+            return x;
+        }
+    }
+
+    public void doNothing() {
+        return 42;
+    }
+
+    public static void main() {
+        int r1 = add(1);
+        int r2 = add(1, "two");
+    }
+}

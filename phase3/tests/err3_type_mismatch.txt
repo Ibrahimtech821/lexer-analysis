@@ -1,0 +1,8 @@
+class TypeMismatchTest {
+    public static void main() {
+        int x = "hello";
+        int y = 3.14;
+        boolean flag = 123;
+        int z = 5 + "abc";
+    }
+}

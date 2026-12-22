@@ -1,0 +1,7 @@
+class UndeclaredTest {
+    public static void main() {
+        int x = y + 1;
+        z = 10;
+        int r = unknownMethod(x);
+    }
+}
