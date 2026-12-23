@@ -12,10 +12,8 @@ try:
         update_entry_value,
         report_error,
         sem_errors,
-        all_scopes,
     )
     from phase3.expr_checker import (
-        ERROR_TYPE,
         check_expression,
         is_compatible,
         type_of_binary,
@@ -32,10 +30,8 @@ except ImportError:
         update_entry_value,
         report_error,
         sem_errors,
-        all_scopes,
     )
     from expr_checker import (
-        ERROR_TYPE,
         check_expression,
         is_compatible,
         type_of_binary,
@@ -71,14 +67,6 @@ def _node_pos(node, default_line=1, default_col=1):
     return default_line, default_col
 
 
-def _children(node, label=None):
-    if node is None:
-        return []
-    if label is None:
-        return node.get("children", [])
-    return [child for child in node.get("children", []) if child.get("label") == label]
-
-
 def _first_child(node, label):
     for child in node.get("children", []) if node is not None else []:
         if child.get("label") == label:
@@ -99,15 +87,6 @@ def _find_leaf_token(node, token_type=None):
     return None
 
 
-def _set_node(node, type_name=None, symbol_entry=None):
-    if node is not None:
-        if type_name is not None:
-            node["type"] = type_name
-        if symbol_entry is not None:
-            node["symbol_entry"] = symbol_entry
-    return node
-
-
 def _type_of_type_node(type_node):
     if type_node is None:
         return "ERROR"
@@ -123,11 +102,6 @@ def _type_of_type_node(type_node):
         base += "[]"
     type_node["type"] = base
     return base
-
-
-def _node_name(node):
-    token = _find_leaf_token(node)
-    return token.lexeme if token is not None else ""
 
 
 def _extract_literal_value(expr_node):
@@ -156,15 +130,11 @@ class SemanticAnalyzer:
         init_symtab()
         self._main_found = False
         self._current_method = None
-        self._current_class = None
 
-    # SDD: Program -> ClassDecl ... ; public static void main must exist.
     def analyze_program(self, root):
         init_symtab()
         self._main_found = False
         self._current_method = None
-        self._current_class = None
-        _set_node(root)
 
         if root is not None:
             for child in root.get("children", []):
@@ -184,12 +154,7 @@ class SemanticAnalyzer:
                 col,
                 "Missing entry point: at least one class must declare 'public static void main()'.",
             )
-        if root is not None:
-            root["attrs"] = {
-                "scope": "global",
-                "entry_point": "main()" if self._main_found else "MISSING",
-            }
-            if not self._main_found:
+            if root is not None:
                 root["type"] = "ERROR"
         return sem_errors
 
@@ -221,13 +186,11 @@ class SemanticAnalyzer:
             expr = node.get("children", [None])[0]
             expr_type = self.visit_expression(expr)
             node["type"] = expr_type
-            node["attrs"] = {"type": expr_type}
         else:
             for child in node.get("children", []):
                 if isinstance(child, dict):
                     self.visit_node(child)
 
-    # SDD: ClassDecl -> CLASS ID '{' Members '}'
     def visit_class(self, node):
         children = node.get("children", [])
         class_name_node = children[1] if len(children) > 1 else None
@@ -254,12 +217,9 @@ class SemanticAnalyzer:
         else:
             class_name_node["type"] = "class"
             class_name_node["symbol_entry"] = entry
-            class_name_node["attrs"] = {"kind": "class", "scope": "global"}
 
         node["symbol_entry"] = entry
-        node["attrs"] = {"kind": "class", "name": class_tok.lexeme, "scope": f"class {class_tok.lexeme}"}
         enter_scope(f"class {class_tok.lexeme}")
-        self._current_class = entry
         for child in children:
             if child.get("label") == "MemberList":
                 for member in child.get("children", []):
@@ -268,7 +228,6 @@ class SemanticAnalyzer:
                     elif member.get("label") == "FieldDecl":
                         self.visit_field_decl(member)
         exit_scope()
-        self._current_class = None
 
     def _modifier_names(self, modifiers_node):
         names = set()
@@ -279,7 +238,6 @@ class SemanticAnalyzer:
                     names.add(token.lexeme)
         return names
 
-    # SDD: MethodDecl -> Modifiers ReturnType ID (Params) Block
     def visit_method(self, node):
         children = node.get("children", [])
         modifiers = children[0] if len(children) > 0 else None
@@ -367,7 +325,6 @@ class SemanticAnalyzer:
         }
         name_node["type"] = return_type
         name_node["symbol_entry"] = method_entry
-        name_node["attrs"] = {"kind": "method", "return": return_type}
         if name_node.get("children"):
             name_node["children"][0]["type"] = return_type
             name_node["children"][0]["symbol_entry"] = method_entry
@@ -375,12 +332,6 @@ class SemanticAnalyzer:
             return_node["type"] = return_type
         node["type"] = return_type
         node["symbol_entry"] = method_entry
-        node["attrs"] = {
-            "kind": "method",
-            "scope": f"method {name_tok.lexeme}",
-            "return": return_type,
-            "params": f"[{', '.join(param_types)}]",
-        }
 
         for param in param_nodes:
             type_node = _first_child(param, "Type")
@@ -409,10 +360,8 @@ class SemanticAnalyzer:
                         declare(entry)
                         id_node["type"] = param_type
                         id_node["symbol_entry"] = entry
-                        id_node["attrs"] = {"kind": "parameter", "type": param_type}
                         param["type"] = param_type
                         param["symbol_entry"] = entry
-                        param["attrs"] = {"kind": "parameter", "type": param_type}
 
         body = next((child for child in children if child.get("label") == "Block"), None)
         if body is not None:
@@ -428,12 +377,10 @@ class SemanticAnalyzer:
                     f"Non-void method '{name_tok.lexeme}' must return a value on all paths.",
                 )
                 node["type"] = "ERROR"
-                node["attrs"]["return_check"] = "ERROR (missing return)"
 
         exit_scope()
         self._current_method = old_method
 
-    # SDD: FieldDecl -> Type FieldName [= E] ;
     def visit_field_decl(self, node):
         children = node.get("children", [])
         type_node = next((child for child in children if child.get("label") == "Type"), None)
@@ -455,14 +402,12 @@ class SemanticAnalyzer:
         else:
             name_node["type"] = field_type
             name_node["symbol_entry"] = entry
-            name_node["attrs"] = {"kind": "field", "type": field_type}
             if name_node.get("children"):
                 name_node["children"][0]["type"] = field_type
                 name_node["children"][0]["symbol_entry"] = entry
 
         node["type"] = field_type
         node["symbol_entry"] = entry
-        node["attrs"] = {"kind": "field", "type": field_type, "scope": entry["scope"]}
 
         expr = next((child for child in children if child.get("label") == "Expression"), None)
         if expr is not None:
@@ -476,7 +421,6 @@ class SemanticAnalyzer:
                     f"but a {source_type} value was provided.",
                 )
                 node["type"] = "ERROR"
-                node["attrs"]["init_check"] = f"ERROR ({source_type} -> {field_type})"
             elif existing is None:
                 val = _extract_literal_value(expr)
                 if val != "-":
@@ -486,7 +430,6 @@ class SemanticAnalyzer:
 
     def visit_block(self, node):
         enter_scope("block")
-        node["attrs"] = {"scope": "block"}
         statement_list = _first_child(node, "StatementList")
         if statement_list is not None:
             self.visit_statement_list(statement_list)
@@ -496,7 +439,6 @@ class SemanticAnalyzer:
         for child in node.get("children", []) if node is not None else []:
             self.visit_node(child)
 
-    # SDD: Decl -> Type ID [= E]
     def visit_var_decl(self, node):
         children = node.get("children", [])
         type_node = next((child for child in children if child.get("label") == "Type"), None)
@@ -557,17 +499,9 @@ class SemanticAnalyzer:
                 declare(entry)
                 id_node["type"] = declared_type
                 id_node["symbol_entry"] = entry
-                id_node["attrs"] = {"kind": "variable", "type": declared_type}
 
         node["type"] = "ERROR" if rejected_redeclaration else declared_type
         node["symbol_entry"] = entry
-        node["attrs"] = {
-            "kind": "variable",
-            "type": declared_type,
-            "scope": entry["scope"] if entry is not None else "-",
-        }
-        if rejected_redeclaration:
-            node["attrs"]["redecl"] = "ERROR (duplicate)"
 
         if expr is not None and source_type != "ERROR" and not is_compatible(declared_type, source_type):
             line, col = _node_pos(expr)
@@ -578,7 +512,6 @@ class SemanticAnalyzer:
                 f"but a {source_type} value was provided.",
             )
             node["type"] = "ERROR"
-            node["attrs"]["init_check"] = f"ERROR ({source_type} -> {declared_type})"
         elif expr is not None and not rejected_redeclaration and source_type != "ERROR":
             val = _extract_literal_value(expr)
             if val != "-":
@@ -600,7 +533,6 @@ class SemanticAnalyzer:
             node["type"] = res
             if first.get("val") is not None:
                 node["val"] = first["val"]
-            node["attrs"] = {"type": res}
             return res
 
         if label == "Assignment":
@@ -610,7 +542,6 @@ class SemanticAnalyzer:
         node["type"] = res
         return res
 
-    # SDD: Stmt -> ID = E
     def visit_assignment(self, node):
         children = node.get("children", [])
         if len(children) < 3:
@@ -659,30 +590,13 @@ class SemanticAnalyzer:
 
         final_type = "ERROR" if (lhs_type == "ERROR" or effective_rhs == "ERROR") else lhs_type
         node["type"] = final_type
-        node["attrs"] = {"type": final_type}
         return final_type
-
-    def _visit_condition(self, node, keyword):
-        expr = next((child for child in node.get("children", []) if child.get("label") in (
-            "Expression", "Assignment", "LogicalOr", "Additive", "Postfix"
-        ) and child.get("label") != "Block"), None)
-        if expr is None:
-            return
-        expr_type = self.visit_expression(expr)
-        if expr_type != "ERROR" and expr_type != "boolean":
-            line, col = _node_pos(expr)
-            report_error(
-                line,
-                col,
-                f"Condition must be boolean at '{keyword}' statement. Found {expr_type}, expected boolean.",
-            )
 
     def visit_if(self, node):
         children = node.get("children", [])
         expr_index = next((i for i, child in enumerate(children) if child.get("label") == "Expression"), None)
         if expr_index is not None:
             expr_type = self.visit_expression(children[expr_index])
-            node["attrs"] = {"cond.type": expr_type}
             if expr_type != "ERROR" and expr_type != "boolean":
                 line, col = _node_pos(children[expr_index])
                 report_error(line, col, f"Condition must be boolean. Found {expr_type}, expected boolean.")
@@ -702,7 +616,6 @@ class SemanticAnalyzer:
         expr_index = next((i for i, child in enumerate(children) if child.get("label") == "Expression"), None)
         if expr_index is not None:
             expr_type = self.visit_expression(children[expr_index])
-            node["attrs"] = {"cond.type": expr_type}
             if expr_type != "ERROR" and expr_type != "boolean":
                 line, col = _node_pos(children[expr_index])
                 report_error(line, col, f"Condition must be boolean. Found {expr_type}, expected boolean.")
@@ -718,7 +631,6 @@ class SemanticAnalyzer:
 
     def visit_for(self, node):
         enter_scope("for")
-        node["attrs"] = {"scope": "for"}
         children = node.get("children", [])
 
         for child in children:
@@ -736,7 +648,6 @@ class SemanticAnalyzer:
                 if expr is not None:
                     expr_type = self.visit_expression(expr)
                     child["type"] = expr_type
-                    node["attrs"]["cond.type"] = expr_type
                     if expr_type != "ERROR" and expr_type != "boolean":
                         line, col = _node_pos(expr)
                         report_error(line, col, f"Condition must be boolean. Found {expr_type}, expected boolean.")
@@ -756,13 +667,11 @@ class SemanticAnalyzer:
 
         exit_scope()
 
-    # SDD: ReturnStmt -> return [E] ;
     def visit_return(self, node):
         expr = next((child for child in node.get("children", []) if child.get("label") == "Expression"), None)
         expected = self._current_method["return_type"] if self._current_method is not None else "void"
         if expr is None:
             node["type"] = "void"
-            node["attrs"] = {"actual": "void", "expected": expected}
             if expected != "void":
                 line, col = _node_pos(node)
                 report_error(
@@ -777,7 +686,6 @@ class SemanticAnalyzer:
         node["type"] = actual
         if expr.get("val") is not None:
             node["val"] = expr["val"]
-        node["attrs"] = {"actual": actual, "expected": expected}
         if actual == "ERROR":
             return
         if expected == "void":
@@ -818,13 +726,10 @@ class SemanticAnalyzer:
                     ):
                         return True
                 if blocks:
-                    children_before = _first_child(blocks[0], "StatementList")
                     # An else-if can still guarantee return in a nested IfStmt.
                     for item in children:
                         if item.get("label") == "IfStmt":
                             return self._method_guarantees_return(
                                 _first_child(item, "StatementList")
                             )
-                    if children_before is not None:
-                        pass
         return False

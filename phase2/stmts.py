@@ -1,4 +1,4 @@
-from phase2.parser import current, advance, check, expect, report_syntax_error, synchronize
+from phase2.parser import current, advance, check, expect, report_syntax_error, synchronize, SYNC_TOKENS
 from phase2.parse_tree import make_node, make_leaf, add_child
 from phase1.words import TYPE_TOKENS
 
@@ -42,6 +42,22 @@ T_COMMA = "COMMA"
 LOCAL_TYPE_TOKENS = TYPE_TOKENS - {"CLASS", "VOID"}
 
 
+def _has_error(node):
+    """Returns True if node is an error node or contains an error node directly."""
+    if node is None:
+        return False
+    if node.get("error"):
+        return True
+    return any(_has_error(child) for child in node.get("children", []))
+
+
+def _recover_to_sync():
+    """Calls synchronize() only when not already sitting on a statement boundary token."""
+    tok = current()
+    if tok is not None and tok.token not in SYNC_TOKENS:
+        synchronize()
+
+
 def parse_block():
     """Block -> '{' StatementList '}'"""
     node = make_node("Block")
@@ -73,11 +89,22 @@ def parse_local_decl():
         add_child(typ, expect("RSQU"))
     add_child(node, typ)
 
-    add_child(node, expect("IDENTIFIER", "identifier"))
+    id_node = expect("IDENTIFIER", "identifier")
+    add_child(node, id_node)
+    if _has_error(id_node) and not check("ASSIGN") and not check(T_SEMI):
+        _recover_to_sync()
+        return node
     if check("ASSIGN"):
         add_child(node, make_leaf(advance()))
-        add_child(node, parse_expression())
-    add_child(node, expect(T_SEMI))
+        expr = parse_expression()
+        add_child(node, expr)
+        if _has_error(expr):
+            _recover_to_sync()
+            return node
+    semi = expect(T_SEMI)
+    add_child(node, semi)
+    if _has_error(semi):
+        _recover_to_sync()
     return node
 
 
@@ -158,16 +185,30 @@ def parse_return_statement():
     node = make_node("ReturnStmt")
     add_child(node, make_leaf(advance()))
     if not check(T_SEMI):
-        add_child(node, parse_expression())
-    add_child(node, expect(T_SEMI))
+        expr = parse_expression()
+        add_child(node, expr)
+        if _has_error(expr):
+            _recover_to_sync()
+            return node
+    semi = expect(T_SEMI)
+    add_child(node, semi)
+    if _has_error(semi):
+        _recover_to_sync()
     return node
 
 
 def parse_simple_statement():
     """Assignment, increment/decrement, call, or other expression statement."""
     node = make_node("ExpressionStmt")
-    add_child(node, parse_expression())
-    add_child(node, expect(T_SEMI))
+    expr = parse_expression()
+    add_child(node, expr)
+    if _has_error(expr):
+        _recover_to_sync()
+        return node
+    semi = expect(T_SEMI)
+    add_child(node, semi)
+    if _has_error(semi):
+        _recover_to_sync()
     return node
 
 
