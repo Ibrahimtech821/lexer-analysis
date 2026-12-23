@@ -7,7 +7,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 import gradio as gr
-from phase2.parse_tree import format_tree
+from phase2.parse_tree import format_tree, extract_grammar_rules
 from phase3.semantic_main import analyze_semantic, format_annotated_tree
 from phase3.symtab import format_symbol_table
 
@@ -263,7 +263,7 @@ def analyze_code(code_text, uploaded_file=None):
 
     if not code_text or not code_text.strip():
         msg = "Please enter some code or upload a file to analyze."
-        return [], [], msg, "", None, msg, [], "", msg, "", None
+        return [], [], msg, "", None, [], msg, [], "", msg, "", None
 
     tree, tokens, lex_errors, syn_errors, sem_errors, scopes, lex_symtab = analyze_semantic(code_text)
 
@@ -286,6 +286,7 @@ def analyze_code(code_text, uploaded_file=None):
     else:
         syntax_tree_output = syntax_tree_text
     syntax_tree_png = render_syntax_tree_png(tree)
+    grammar_rows = extract_grammar_rules(tree)
     syn_error_output = (
         "\n".join(f"• {err}" for err in syn_errors)
         if syn_errors
@@ -313,6 +314,7 @@ def analyze_code(code_text, uploaded_file=None):
         lex_error_output,
         syntax_tree_output,
         syntax_tree_png,
+        grammar_rows,
         syn_error_output,
         symbol_rows,
         symbol_text,
@@ -392,6 +394,12 @@ with gr.Blocks(title="Mini Java Compiler (Phases 1, 2 & 3)") as demo:
                                 interactive=False,
                                 placeholder="Syntax parse tree will appear here...",
                             )
+                    grammar_rules_output = gr.Dataframe(
+                        headers=["Grammar Rule Used (CFG)", "File"],
+                        datatype=["str", "str"],
+                        label="Grammar Rules Used in This Parse Tree",
+                        interactive=False,
+                    )
                     syntax_errors_output = gr.Textbox(
                         label="Syntax Errors",
                         lines=6,
@@ -443,6 +451,7 @@ with gr.Blocks(title="Mini Java Compiler (Phases 1, 2 & 3)") as demo:
         lexical_errors_output,
         syntax_tree_text_output,
         syntax_tree_graph_output,
+        grammar_rules_output,
         syntax_errors_output,
         symbol_table_output,
         symbol_table_text_output,
@@ -452,7 +461,7 @@ with gr.Blocks(title="Mini Java Compiler (Phases 1, 2 & 3)") as demo:
     ]
 
     code_input.change(
-        fn=lambda code: analyze_code(code, None) if code and code.strip() else ([], [], "", "", None, "", [], "", "", "", None),
+        fn=lambda code: analyze_code(code, None) if code and code.strip() else ([], [], "", "", None, [], "", [], "", "", "", None),
         inputs=[code_input],
         outputs=outputs_list,
     )
@@ -470,7 +479,7 @@ with gr.Blocks(title="Mini Java Compiler (Phases 1, 2 & 3)") as demo:
     )
 
     clear_btn.click(
-        fn=lambda: ("", None, [], [], "", "", None, "", [], "", "", "", None),
+        fn=lambda: ("", None, [], [], "", "", None, [], "", [], "", "", "", None),
         inputs=None,
         outputs=[code_input, file_input, *outputs_list],
     )

@@ -8,7 +8,7 @@ if ROOT_DIR not in sys.path:
 
 import gradio as gr
 import phase2.parser as parser_state
-from phase2.parse_tree import format_tree
+from phase2.parse_tree import format_tree, extract_grammar_rules
 from phase2.syntax_main import analyze_source
 from phase1.words import symbol_table
 
@@ -118,7 +118,7 @@ def analyze_code(code_text, uploaded_file=None):
 
     if not code_text or not code_text.strip():
         msg = "Please enter some code or upload a file to analyze."
-        return [], [], msg, "", None, msg
+        return [], [], msg, "", None, [], msg
 
     symbol_table.clear()
     tree, lex_errors, syn_errors = analyze_source(code_text)
@@ -150,6 +150,7 @@ def analyze_code(code_text, uploaded_file=None):
         parse_tree_output = tree_text
 
     tree_graph_png = render_graphviz_png(tree)
+    grammar_rows = extract_grammar_rules(tree)
 
     return (
         token_rows,
@@ -157,6 +158,7 @@ def analyze_code(code_text, uploaded_file=None):
         lex_error_output,
         parse_tree_output,
         tree_graph_png,
+        grammar_rows,
         syn_error_output,
     )
 
@@ -202,6 +204,12 @@ with gr.Blocks(title="Mini Java Lexical & Syntax Analyzer") as demo:
                         type="filepath",
                         interactive=False,
                     )
+                    grammar_rules_output = gr.Dataframe(
+                        headers=["Grammar Rule Used (CFG)", "File"],
+                        datatype=["str", "str"],
+                        label="Grammar Rules Used in This Parse Tree",
+                        interactive=False,
+                    )
                 with gr.Tab("Parse Tree (Text)"):
                     parse_tree_output = gr.Textbox(
                         label="Parse Tree",
@@ -244,11 +252,12 @@ with gr.Blocks(title="Mini Java Lexical & Syntax Analyzer") as demo:
         errors_output,
         parse_tree_output,
         parse_tree_graph_output,
+        grammar_rules_output,
         syntax_errors_output,
     ]
 
     code_input.change(
-        fn=lambda code: analyze_code(code, None) if code and code.strip() else ([], [], "", "", None, ""),
+        fn=lambda code: analyze_code(code, None) if code and code.strip() else ([], [], "", "", None, [], ""),
         inputs=[code_input],
         outputs=outputs_list,
     )
@@ -266,7 +275,7 @@ with gr.Blocks(title="Mini Java Lexical & Syntax Analyzer") as demo:
     )
 
     clear_btn.click(
-        fn=lambda: ("", None, [], [], "", "", None, ""),
+        fn=lambda: ("", None, [], [], "", "", None, [], ""),
         inputs=None,
         outputs=[code_input, file_input, *outputs_list],
     )
