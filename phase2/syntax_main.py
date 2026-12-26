@@ -7,18 +7,9 @@ if ROOT_DIR not in sys.path:
 
 from phase1.scanner import scan
 from phase1.tokentable import errors as lexical_errors
-from phase2.parse_tree import make_node, make_leaf, add_child, print_tree
-from phase2.parser import init_parser, current, advance, syntax_errors
-
-try:
-    from phase2.decls import parse_program
-except ImportError:
-    def parse_program():
-        """Temporary stub until Member 2 adds decls.py."""
-        root = make_node("Program (stub - decls.py not added yet)")
-        while current() is not None:
-            add_child(root, make_leaf(advance()))
-        return root
+from phase2.parse_tree import print_tree
+from phase2.parser import init_parser, syntax_errors
+from phase2.decls import parse_program
 
 
 def analyze_source(source_code):

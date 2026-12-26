@@ -2,35 +2,7 @@ from phase2.parser import current, advance, check, expect, report_syntax_error, 
 from phase2.parse_tree import make_node, make_leaf, add_child
 from phase1.words import TYPE_TOKENS
 
-try:
-    from phase2.exprs import parse_expression
-except ImportError:
-    def parse_expression():
-        """Temporary expression parser until Member 4 provides exprs.py."""
-        node = make_node("Expression")
-        if current() is None:
-            report_syntax_error("expression")
-            return node
-
-        depth = 0
-        while current() is not None:
-            tok = current()
-            if tok.token == "LPAR":
-                depth += 1
-            elif tok.token == "RPAR":
-                if depth == 0:
-                    break
-                depth -= 1
-            elif tok.token == "LCUR" and depth == 0:
-                break
-            elif tok.token in ("SEMICOLON", "RCUR") and depth == 0:
-                break
-            add_child(node, make_leaf(advance()))
-
-            # Stop an expression before an else keyword.
-            if check("ELSE"):
-                break
-        return node
+from phase2.exprs import parse_expression
 
 
 T_LCUR = "LCUR"

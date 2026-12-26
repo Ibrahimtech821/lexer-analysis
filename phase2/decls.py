@@ -30,42 +30,8 @@ T_VOID = "VOID"
 T_MAIN = "MAIN"
 MODIFIER_TOKENS = {"PUBLIC", "PRIVATE", "STATIC"}
 
-# ---------------------------------------------------------------------------
-# Cross-file functions. Real ones are used when the files exist, otherwise
-# temporary stubs so you are never blocked.
-# ---------------------------------------------------------------------------
-try:
-    from phase2.stmts import parse_block
-except ImportError:
-    def parse_block():
-        """TEMP STUB: swallows a balanced { ... } as a Block node."""
-        node = make_node("Block")
-        if not check(T_LCUR):
-            report_syntax_error("{")
-            return node
-        depth = 0
-        while current() is not None:
-            tok = advance()
-            add_child(node, make_leaf(tok))
-            if tok.token == T_LCUR:
-                depth += 1
-            elif tok.token == T_RCUR:
-                depth -= 1
-                if depth == 0:
-                    break
-        return node
-
-try:
-    from phase2.exprs import parse_expression
-except ImportError:
-    def parse_expression():
-        """TEMP STUB: swallows one token as an Expression node."""
-        node = make_node("Expression")
-        if current() is None:
-            report_syntax_error("expression")
-        else:
-            add_child(node, make_leaf(advance()))
-        return node
+from phase2.stmts import parse_block
+from phase2.exprs import parse_expression
 
 
 # ---------------------------------------------------------------------------
@@ -148,9 +114,11 @@ def parse_param_list():
     return node
 
 
-# ---------------------------------------------------------------------------
-# Members
-# ---------------------------------------------------------------------------
+# Parses a single class member (MethodDecl or FieldDecl).
+# Reads modifiers, type/void, and name first, then checks the next token:
+#   - '('        -> parses as a MethodDecl (params + body)
+#   - '=' or ';' -> parses as a FieldDecl (rejects void return type)
+#   - anything else -> logs a syntax error and synchronizes to recover
 def parse_member():
     """Member -> FieldDecl | MethodDecl
 
